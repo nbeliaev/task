@@ -9,8 +9,11 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.context.jdbc.Sql
 import java.time.LocalDateTime
 
+@Sql(scripts = ["/fixture/task.sql"])
+@Sql(scripts = ["/fixture/clean.sql"], executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 @DisplayName("Интеграционные тесты TaskRepository (БД PostgreSQL)")
 class TaskRepositoryIT : IntegrationTestBase() {
 
@@ -64,5 +67,37 @@ class TaskRepositoryIT : IntegrationTestBase() {
             .single()
 
         assertEquals(1, nullDescriptionCount)
+    }
+
+    @Test
+    @DisplayName("findAll: сортировка по created_at DESC")
+    fun `should order by created_at descending`() {
+        val page = taskRepository.findAll(0, 20, null)
+
+        assertEquals(
+            listOf("B", "t2", "t1", "d", "newer", "A", "t0", "n", "older"),
+            page.map { it.title }
+        )
+    }
+
+    @Test
+    @DisplayName("findAll + countAll: фильтр по статусу")
+    fun `should filter by status`() {
+        assertEquals(7L, taskRepository.countAll(TaskStatus.NEW))
+        assertEquals(9L, taskRepository.countAll(null))
+        val newOnly = taskRepository.findAll(0, 20, TaskStatus.NEW)
+        assertEquals(
+            listOf("B", "t2", "t1", "A", "t0", "n", "older"),
+            newOnly.map { it.title }
+        )
+    }
+
+    @Test
+    @DisplayName("findAll: LIMIT и OFFSET")
+    fun `should paginate with limit and offset`() {
+        val firstPage = taskRepository.findAll(0, 2, null)
+        assertEquals(listOf("B", "t2"), firstPage.map { it.title })
+        val secondPage = taskRepository.findAll(1, 2, null)
+        assertEquals(listOf("t1", "d"), secondPage.map { it.title })
     }
 }

@@ -1,6 +1,7 @@
 package dev.fr.task.service
 
 import dev.fr.task.dto.CreateTaskRequest
+import dev.fr.task.dto.PageResponse
 import dev.fr.task.dto.TaskResponse
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
@@ -29,6 +30,24 @@ class TaskService(
         }
             .subscribeOn(Schedulers.boundedElastic())
             .map { it.toResponse() }
+    }
+
+    fun listTasks(page: Int, size: Int, status: TaskStatus?): Mono<PageResponse<TaskResponse>> {
+        return Mono.fromCallable {
+            val totalElements = taskRepository.countAll(status)
+            val tasks = taskRepository.findAll(page, size, status)
+            val totalPages =
+                if (totalElements == 0L) 0
+                else ((totalElements + size - 1) / size).toInt()
+            PageResponse(
+                content = tasks.map { it.toResponse() },
+                page = page,
+                size = size,
+                totalElements = totalElements,
+                totalPages = totalPages
+            )
+        }
+            .subscribeOn(Schedulers.boundedElastic())
     }
 
     private fun Task.toResponse(): TaskResponse {

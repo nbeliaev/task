@@ -27,6 +27,32 @@ class TaskRepository(
             .single()
     }
 
+    fun countAll(status: TaskStatus?): Long {
+        val whereClause = if (status != null) "WHERE status = :status" else ""
+        val sql = "SELECT COUNT(*) FROM task $whereClause"
+        val statement = jdbcClient.sql(sql)
+        return (if (status != null) statement.param("status", status.name) else statement)
+            .query(Long::class.java)
+            .single()
+    }
+
+    fun findAll(page: Int, size: Int, status: TaskStatus?): List<Task> {
+        val whereClause = if (status != null) "WHERE status = :status" else ""
+        val sql = """
+            SELECT id, title, description, status, created_at, updated_at
+            FROM task
+            $whereClause
+            ORDER BY created_at DESC
+            LIMIT :limit OFFSET :offset
+            """.trimIndent()
+        val statement = jdbcClient.sql(sql)
+            .param("limit", size)
+            .param("offset", page * size)
+        return (if (status != null) statement.param("status", status.name) else statement)
+            .query(this::mapRow)
+            .list()
+    }
+
     private fun mapRow(rs: ResultSet, rowNum: Int): Task {
         return Task(
             id = rs.getLong("id"),

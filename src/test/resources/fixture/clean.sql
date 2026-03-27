@@ -1,0 +1,3 @@
+ALTER SEQUENCE task_id_seq RESTART WITH 1;
+
+DELETE FROM task;

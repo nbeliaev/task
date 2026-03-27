@@ -1,22 +1,39 @@
 package dev.fr.task.controller
 
 import dev.fr.task.dto.CreateTaskRequest
+import dev.fr.task.dto.PageResponse
 import dev.fr.task.dto.TaskResponse
+import dev.fr.task.model.TaskStatus
 import dev.fr.task.service.TaskService
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
-import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import reactor.core.publisher.Mono
 
 @RestController
 @RequestMapping("/api/tasks")
+@Validated
 class TaskController(
     private val taskService: TaskService
 ) {
+    @GetMapping
+    fun listTasks(
+        @RequestParam(defaultValue = "0") @Min(0) page: Int,
+        @RequestParam(defaultValue = "10") @Min(1) @Max(50) size: Int,
+        @RequestParam(required = false) status: TaskStatus?
+    ): Mono<PageResponse<TaskResponse>> {
+        return taskService.listTasks(page, size, status)
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun createTask(@Valid @RequestBody request: CreateTaskRequest): Mono<TaskResponse> {

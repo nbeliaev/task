@@ -13,13 +13,15 @@ import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import reactor.test.StepVerifier
 import java.time.LocalDateTime
 
 @ExtendWith(MockitoExtension::class)
-@DisplayName("Юнит-тесты TaskService (создание задачи)")
+@DisplayName("Юнит-тесты TaskService")
 class TaskServiceTest {
 
     @Mock
@@ -81,4 +83,72 @@ class TaskServiceTest {
         Assertions.assertNull(captured.updatedAt)
         Assertions.assertNotNull(captured.createdAt)
     }
+
+    @Test
+    @DisplayName("listTasks: count и findAll без фильтра, totalPages при totalElements > size")
+    fun `should list tasks without filter and compute totalPages`() {
+        val t1 = task(1L, TaskStatus.NEW, LocalDateTime.of(2026, 3, 26, 12, 0, 0))
+        val t2 = task(2L, TaskStatus.DONE, LocalDateTime.of(2026, 3, 25, 12, 0, 0))
+        whenever(taskRepository.countAll(isNull())).thenReturn(11L)
+        whenever(taskRepository.findAll(eq(0), eq(10), isNull())).thenReturn(listOf(t1, t2))
+
+        StepVerifier.create(taskService.listTasks(0, 10, null))
+            .assertNext { page ->
+                Assertions.assertEquals(0, page.page)
+                Assertions.assertEquals(10, page.size)
+                Assertions.assertEquals(11L, page.totalElements)
+                Assertions.assertEquals(2, page.totalPages)
+                Assertions.assertEquals(2, page.content.size)
+                Assertions.assertEquals(1L, page.content[0].id)
+            }
+            .verifyComplete()
+
+        verify(taskRepository).countAll(isNull())
+        verify(taskRepository).findAll(eq(0), eq(10), isNull())
+    }
+
+    @Test
+    @DisplayName("listTasks: фильтр по статусу пробрасывается в репозиторий")
+    fun `should pass status filter to repository`() {
+        whenever(taskRepository.countAll(eq(TaskStatus.NEW))).thenReturn(1L)
+        whenever(taskRepository.findAll(eq(1), eq(5), eq(TaskStatus.NEW)))
+            .thenReturn(listOf(task(3L, TaskStatus.NEW, LocalDateTime.of(2026, 1, 1, 0, 0, 0))))
+
+        StepVerifier.create(taskService.listTasks(1, 5, TaskStatus.NEW))
+            .assertNext { page ->
+                Assertions.assertEquals(1, page.page)
+                Assertions.assertEquals(5, page.size)
+                Assertions.assertEquals(1L, page.totalElements)
+                Assertions.assertEquals(1, page.totalPages)
+                Assertions.assertEquals(TaskStatus.NEW, page.content.single().status)
+            }
+            .verifyComplete()
+
+        verify(taskRepository).countAll(TaskStatus.NEW)
+        verify(taskRepository).findAll(1, 5, TaskStatus.NEW)
+    }
+
+    @Test
+    @DisplayName("listTasks: при нуле элементов totalPages = 0")
+    fun `should return zero totalPages when empty`() {
+        whenever(taskRepository.countAll(isNull())).thenReturn(0L)
+        whenever(taskRepository.findAll(eq(0), eq(10), isNull())).thenReturn(emptyList())
+
+        StepVerifier.create(taskService.listTasks(0, 10, null))
+            .assertNext { page ->
+                Assertions.assertTrue(page.content.isEmpty())
+                Assertions.assertEquals(0L, page.totalElements)
+                Assertions.assertEquals(0, page.totalPages)
+            }
+            .verifyComplete()
+    }
+
+    private fun task(id: Long, status: TaskStatus, createdAt: LocalDateTime) = Task(
+        id = id,
+        title = "t",
+        description = null,
+        status = status,
+        createdAt = createdAt,
+        updatedAt = null
+    )
 }
