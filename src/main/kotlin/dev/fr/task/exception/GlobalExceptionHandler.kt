@@ -10,6 +10,15 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 @RestControllerAdvice
 class GlobalExceptionHandler {
 
+    @ExceptionHandler(TaskNotFoundException::class)
+    fun handleTaskNotFound(ex: TaskNotFoundException): ResponseEntity<Map<String, Any?>> {
+        val body = mapOf(
+            "status" to HttpStatus.NOT_FOUND.value(),
+            "message" to (ex.message ?: "Task not found")
+        )
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body)
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationException(ex: MethodArgumentNotValidException): ResponseEntity<Map<String, Any?>> {
         val errors = ex.bindingResult.fieldErrors.associate { it.field to (it.defaultMessage ?: "Invalid value") }

@@ -53,6 +53,20 @@ class TaskRepository(
             .list()
     }
 
+    fun findById(id: Long): Task? {
+        return jdbcClient.sql(
+            """
+            SELECT id, title, description, status, created_at, updated_at
+            FROM task
+            WHERE id = :id
+            """.trimIndent()
+        )
+            .param("id", id)
+            .query(this::mapRow)
+            .optional()
+            .orElse(null)
+    }
+
     private fun mapRow(rs: ResultSet, rowNum: Int): Task {
         return Task(
             id = rs.getLong("id"),

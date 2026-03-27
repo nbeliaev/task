@@ -1,6 +1,7 @@
 package dev.fr.task.service
 
 import dev.fr.task.dto.CreateTaskRequest
+import dev.fr.task.exception.TaskNotFoundException
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
 import dev.fr.task.repository.TaskRepository
@@ -126,6 +127,46 @@ class TaskServiceTest {
 
         verify(taskRepository).countAll(TaskStatus.NEW)
         verify(taskRepository).findAll(1, 5, TaskStatus.NEW)
+    }
+
+    @Test
+    @DisplayName("getTaskById: возвращает TaskResponse при наличии записи")
+    fun `should return task by id`() {
+        val now = LocalDateTime.of(2026, 3, 26, 12, 0, 0)
+        val entity = Task(
+            id = 5L,
+            title = "Report",
+            description = "Q1",
+            status = TaskStatus.NEW,
+            createdAt = now,
+            updatedAt = null
+        )
+        whenever(taskRepository.findById(5L)).thenReturn(entity)
+
+        StepVerifier.create(taskService.getTaskById(5L))
+            .assertNext { r ->
+                Assertions.assertEquals(5L, r.id)
+                Assertions.assertEquals("Report", r.title)
+                Assertions.assertEquals("Q1", r.description)
+                Assertions.assertEquals(TaskStatus.NEW, r.status)
+                Assertions.assertEquals(now, r.createdAt)
+                Assertions.assertNull(r.updatedAt)
+            }
+            .verifyComplete()
+
+        verify(taskRepository).findById(5L)
+    }
+
+    @Test
+    @DisplayName("getTaskById: при отсутствии задачи — TaskNotFoundException")
+    fun `should error when task not found`() {
+        whenever(taskRepository.findById(99L)).thenReturn(null)
+
+        StepVerifier.create(taskService.getTaskById(99L))
+            .expectError(TaskNotFoundException::class.java)
+            .verify()
+
+        verify(taskRepository).findById(99L)
     }
 
     @Test

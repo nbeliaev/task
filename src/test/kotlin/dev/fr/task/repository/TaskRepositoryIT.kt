@@ -93,6 +93,32 @@ class TaskRepositoryIT : IntegrationTestBase() {
     }
 
     @Test
+    @DisplayName("findById: возвращает задачу по id")
+    fun `should find task by id`() {
+        val now = LocalDateTime.of(2026, 3, 26, 12, 0, 0)
+        val saved = taskRepository.save(
+            Task(
+                id = null,
+                title = "Single",
+                description = "d",
+                status = TaskStatus.DONE,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        val found = taskRepository.findById(saved.id!!)
+
+        assertEquals(saved, found)
+    }
+
+    @Test
+    @DisplayName("findById: несуществующий id — null")
+    fun `should return null when id missing`() {
+        assertEquals(null, taskRepository.findById(2_147_483_647L))
+    }
+
+    @Test
     @DisplayName("findAll: LIMIT и OFFSET")
     fun `should paginate with limit and offset`() {
         val firstPage = taskRepository.findAll(0, 2, null)

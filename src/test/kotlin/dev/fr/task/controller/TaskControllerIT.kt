@@ -26,7 +26,7 @@ class TaskControllerIT : IntegrationTestBase() {
     private lateinit var objectMapper: ObjectMapper
 
     @Test
-    @DisplayName("Успешное создание задачи: HTTP 201, тело с id, полями и статусом NEW")
+    @DisplayName("Успешное создание задачи")
     fun `should create task and return 201`() {
         val request = CreateTaskRequest(
             title = "Prepare report",
@@ -87,5 +87,45 @@ class TaskControllerIT : IntegrationTestBase() {
             .andExpect(jsonPath("$.content[0].title").value("newer"))
             .andExpect(jsonPath("$.totalElements").value(1))
             .andExpect(jsonPath("$.totalPages").value(1))
+    }
+
+    @Test
+    @DisplayName("GET /api/tasks/{id}: 200 и тело задачи")
+    fun `should return task by id`() {
+        val request = CreateTaskRequest(title = "Read-only task", description = null)
+        val createResult = mockMvc.perform(
+            post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request))
+        )
+            .andExpect(request().asyncStarted())
+            .andReturn()
+        val createdJson = mockMvc.perform(asyncDispatch(createResult))
+            .andExpect(status().isCreated)
+            .andReturn().response.contentAsString
+        val id = objectMapper.readTree(createdJson).get("id").asLong()
+
+        val mvcResult = mockMvc.perform(get("/api/tasks/$id"))
+            .andExpect(request().asyncStarted())
+            .andReturn()
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(id))
+            .andExpect(jsonPath("$.title").value("Read-only task"))
+            .andExpect(jsonPath("$.status").value("NEW"))
+    }
+
+    @Test
+    @DisplayName("GET /api/tasks/{id}: 404 если задачи нет")
+    fun `should return 404 when task not found`() {
+        val mvcResult = mockMvc.perform(get("/api/tasks/2147483647"))
+            .andExpect(request().asyncStarted())
+            .andReturn()
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.message").value("Task not found: 2147483647"))
     }
 }
