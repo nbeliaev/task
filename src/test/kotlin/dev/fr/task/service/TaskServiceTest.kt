@@ -6,12 +6,15 @@ import dev.fr.task.exception.TaskNotFoundException
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
 import dev.fr.task.repository.TaskRepository
+import dev.fr.task.service.executor.ReactiveExecutor
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.InjectMocks
 import org.mockito.Mock
+import org.mockito.junit.jupiter.MockitoSettings
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.any
@@ -19,18 +22,36 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.mockito.quality.Strictness
+import reactor.core.publisher.Mono
 import reactor.test.StepVerifier
 import java.time.LocalDateTime
 
 @ExtendWith(MockitoExtension::class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("Юнит-тесты TaskService")
 class TaskServiceTest {
 
     @Mock
     private lateinit var taskRepository: TaskRepository
 
+    @Mock
+    private lateinit var reactiveExecutor: ReactiveExecutor
+
     @InjectMocks
     private lateinit var taskService: TaskService
+
+    @BeforeEach
+    fun setUp() {
+        whenever(reactiveExecutor.read<Any>(any())).thenAnswer { invocation ->
+            val action = invocation.getArgument<() -> Any>(0)
+            Mono.fromCallable(action)
+        }
+        whenever(reactiveExecutor.write<Any>(any())).thenAnswer { invocation ->
+            val action = invocation.getArgument<() -> Any>(0)
+            Mono.fromCallable(action)
+        }
+    }
 
     @Test
     @DisplayName("createTask: ответ содержит NEW и данные, возвращённые репозиторием после save")

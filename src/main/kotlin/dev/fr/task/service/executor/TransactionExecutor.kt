@@ -1,4 +1,4 @@
-package dev.fr.task.service
+package dev.fr.task.service.executor
 
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Primary
@@ -18,7 +18,7 @@ object NoOpTransactionExecutor : TransactionExecutor {
 }
 
 @Component
-class SpringTransactionExecutor(
+internal class SpringTransactionExecutor(
     transactionManager: PlatformTransactionManager
 ) : TransactionExecutor {
     private val writeTransactionTemplate = TransactionTemplate(transactionManager)
@@ -41,7 +41,7 @@ class SpringTransactionExecutor(
 
 @Primary
 @Component
-class DefaultTransactionExecutor(
+class DefaultTransactionExecutor private constructor(
     private val springExecutorProvider: ObjectProvider<SpringTransactionExecutor>
 ) : TransactionExecutor {
     private fun delegate(): TransactionExecutor = springExecutorProvider.ifAvailable ?: NoOpTransactionExecutor
