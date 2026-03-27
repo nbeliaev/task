@@ -10,11 +10,6 @@ import dev.fr.task.model.TaskStatus
 import dev.fr.task.repository.TaskRepository
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.Service
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.TransactionDefinition
-import org.springframework.transaction.TransactionStatus
-import org.springframework.transaction.support.SimpleTransactionStatus
-import org.springframework.transaction.support.TransactionTemplate
 import reactor.core.publisher.Mono
 import reactor.core.scheduler.Schedulers
 import java.time.LocalDateTime
@@ -24,13 +19,11 @@ class TaskService(
     private val taskRepository: TaskRepository
 ) {
     @Autowired(required = false)
-    private var transactionManager: PlatformTransactionManager? = null
-
-    private val fallbackTransactionManager = NoOpTransactionManager()
+    private var txExecutor: TransactionExecutor = NoOpTransactionExecutor
 
     fun createTask(request: CreateTaskRequest): Mono<TaskResponse> {
         return Mono.fromCallable {
-            executeWrite {
+            txExecutor.execWrite {
                 val now = LocalDateTime.now()
                 val taskToSave = Task(
                     id = null,
@@ -49,7 +42,7 @@ class TaskService(
 
     fun getTaskById(id: Long): Mono<TaskResponse> {
         return Mono.fromCallable {
-            executeReadOnly {
+            txExecutor.execReadOnly {
                 val task = taskRepository.findById(id) ?: throw TaskNotFoundException(id)
                 task.toResponse()
             }
@@ -59,7 +52,7 @@ class TaskService(
 
     fun updateTaskStatus(id: Long, request: UpdateTaskStatusRequest): Mono<TaskResponse> {
         return Mono.fromCallable {
-            executeWrite {
+            txExecutor.execWrite {
                 val now = LocalDateTime.now()
                 val task = taskRepository.updateStatus(id, request.status, now)
                     ?: throw TaskNotFoundException(id)
@@ -71,7 +64,7 @@ class TaskService(
 
     fun listTasks(page: Int, size: Int, status: TaskStatus?): Mono<PageResponse<TaskResponse>> {
         return Mono.fromCallable {
-            executeReadOnly {
+            txExecutor.execReadOnly {
                 val totalElements = taskRepository.countAll(status)
                 val tasks = taskRepository.findAll(page, size, status)
                 val totalPages =
@@ -91,34 +84,12 @@ class TaskService(
 
     fun deleteTask(id: Long): Mono<Unit> {
         return Mono.fromCallable {
-            executeWrite {
+            txExecutor.execWrite {
                 taskRepository.deleteById(id)
             }
         }
             .subscribeOn(Schedulers.boundedElastic())
             .thenReturn(Unit)
-    }
-
-    private fun <T> executeWrite(action: () -> T): T {
-        return requireNotNull(currentWriteTemplate().execute<T> { action() }) {
-            "Write transaction returned null result"
-        }
-    }
-
-    private fun <T> executeReadOnly(action: () -> T): T {
-        return requireNotNull(currentReadOnlyTemplate().execute<T> { action() }) {
-            "Read-only transaction returned null result"
-        }
-    }
-
-    private fun currentWriteTemplate(): TransactionTemplate {
-        return TransactionTemplate(transactionManager ?: fallbackTransactionManager)
-    }
-
-    private fun currentReadOnlyTemplate(): TransactionTemplate {
-        return TransactionTemplate(transactionManager ?: fallbackTransactionManager).apply {
-            isReadOnly = true
-        }
     }
 
     private fun Task.toResponse(): TaskResponse {
@@ -132,13 +103,4 @@ class TaskService(
         )
     }
 
-    private class NoOpTransactionManager : PlatformTransactionManager {
-        override fun getTransaction(definition: TransactionDefinition?): TransactionStatus {
-            return SimpleTransactionStatus()
-        }
-
-        override fun commit(status: TransactionStatus) {}
-
-        override fun rollback(status: TransactionStatus) {}
-    }
 }
