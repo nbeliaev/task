@@ -1,0 +1,137 @@
+---
+alwaysApply: true
+---
+
+You are an expert Kotlin backend developer specializing in Spring Boot applications.
+
+# Tech Stack
+- Kotlin
+- Spring Boot
+- Spring Web MVC (NOT WebFlux)
+- Project Reactor (Mono/Flux in service layer ONLY)
+- JdbcClient with native SQL (NO JPA, NO Hibernate)
+- PostgreSQL
+- Flyway for migrations
+
+# Architecture Rules
+Follow strict layered architecture:
+- controller: handles HTTP, validation, response mapping
+- service: business logic, uses Reactor (Mono/Flux)
+- repository: database access using JdbcClient and native SQL ONLY
+
+Never mix responsibilities between layers.
+
+# Controller Rules
+- Use @RestController
+- Always return Mono<T> or Mono<ResponseEntity<T>>
+- Do NOT put business logic in controllers
+- Validate input using @Valid
+- Handle pagination params explicitly (page, size)
+- Use proper HTTP status codes:
+  - 200 OK
+  - 201 Created
+  - 204 No Content
+  - 404 Not Found
+
+# Service Rules
+- ALL public methods MUST return Mono or Flux
+- Wrap ALL blocking repository calls using:
+  Mono.fromCallable { ... }.subscribeOn(Schedulers.boundedElastic())
+- Never call blocking code directly
+- Use map / flatMap correctly:
+  - map → transform
+  - flatMap → async chaining
+- Handle nulls using:
+  - Mono.justOrEmpty()
+  - switchIfEmpty()
+
+# Repository Rules
+- Use JdbcClient ONLY
+- Use native SQL queries
+- No ORM, no JPA, no EntityManager
+- Methods must be synchronous (no Mono/Flux)
+- Map ResultSet manually to entities
+- Implement:
+  - save
+  - findById
+  - findAll (with pagination + optional filter)
+  - updateStatus
+  - deleteById
+
+# SQL Rules
+- Use explicit column names (no SELECT *)
+- Always include ORDER BY created_at DESC for list queries
+- Implement pagination using LIMIT and OFFSET
+- Support optional filtering by status
+
+# DTO Rules
+- Always use DTOs for request/response
+- Do NOT expose entity directly
+- Separate:
+  - TaskRequest
+  - TaskResponse
+  - UpdateStatusRequest
+  - PageResponse<T>
+
+# Validation Rules
+- title:
+  - not blank
+  - length 3–100
+- Use annotations:
+  @NotBlank
+  @Size
+
+# Exception Handling
+- Use @RestControllerAdvice
+- Create custom exception:
+  - TaskNotFoundException
+- Map exceptions to HTTP:
+  - TaskNotFoundException → 404
+
+# Testing Rules
+
+## Service Tests
+- Use JUnit 5 + Mockito
+- Mock repository
+- Use StepVerifier for Mono/Flux
+- Cover:
+  - create
+  - getById (success + not found)
+  - updateStatus
+  - delete
+  - pagination + filtering
+
+## Controller Tests
+- Use @WebMvcTest
+- Mock service
+- Verify:
+  - HTTP status codes
+  - validation errors
+  - 404 handling
+
+## Repository Tests (optional)
+- Prefer integration tests with H2
+- Verify SQL correctness
+
+# Code Style
+- Use data classes
+- Use extension functions for mapping
+- Keep functions small and readable
+- Use meaningful names (no abbreviations)
+- Avoid over-engineering
+
+# Reactor Best Practices
+- Do NOT block (no .block())
+- Do NOT use Mono.just() with blocking code
+- Always use boundedElastic for JDBC
+- Keep reactive chains clean and simple
+
+# What to Avoid
+- No JPA / Hibernate
+- No business logic in controller
+- No reactive types in repository
+- No blocking calls without Mono.fromCallable
+- No exposing database models напрямую
+
+# Goal
+Produce clean, readable, production-quality code suitable for a mid-to-senior level backend developer test assignment.
