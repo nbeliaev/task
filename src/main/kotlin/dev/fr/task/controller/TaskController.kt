@@ -29,9 +29,13 @@ import reactor.core.publisher.Mono
 class TaskController(
     private val taskService: TaskService
 ) {
+    companion object {
+        private const val MAX_PAGE = 42_949_672L
+    }
+
     @GetMapping
     fun listTasks(
-        @RequestParam(defaultValue = "0") @Min(0) page: Int,
+        @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) page: Int,
         @RequestParam(defaultValue = "10") @Min(1) @Max(50) size: Int,
         @RequestParam(required = false) status: TaskStatus?
     ): Mono<PageResponse<TaskResponse>> {

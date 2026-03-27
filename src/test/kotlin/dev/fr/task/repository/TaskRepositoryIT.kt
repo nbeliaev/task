@@ -3,6 +3,7 @@ package dev.fr.task.repository
 import dev.fr.task.integration.IntegrationTestBase
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.DisplayName
@@ -152,6 +153,14 @@ class TaskRepositoryIT : IntegrationTestBase() {
         assertEquals(listOf("B", "t2"), firstPage.map { it.title })
         val secondPage = taskRepository.findAll(1, 2, null)
         assertEquals(listOf("t1", "d"), secondPage.map { it.title })
+    }
+
+    @Test
+    @DisplayName("findAll: слишком большой page приводит к IllegalArgumentException")
+    fun `should throw when pagination offset overflows int range`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            taskRepository.findAll(42_949_673, 50, null)
+        }
     }
 
     @Test

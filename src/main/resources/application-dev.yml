@@ -6,3 +6,9 @@ spring:
     username: ${DB_USER:task_user}
     password: ${DB_PASSWORD:task_password}
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:task_catalog}
+server:
+  error:
+    include-message: always
+    include-binding-errors: always
+    include-stacktrace: on_param
+    include-exception: true

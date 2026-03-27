@@ -11,6 +11,10 @@ import java.time.LocalDateTime
 class TaskRepository(
     private val jdbcClient: JdbcClient
 ) {
+    companion object {
+        private const val MAX_OFFSET = Int.MAX_VALUE.toLong()
+    }
+
     fun save(task: Task): Task {
         return jdbcClient.sql(
             """
@@ -38,6 +42,7 @@ class TaskRepository(
     }
 
     fun findAll(page: Int, size: Int, status: TaskStatus?): List<Task> {
+        val offset = calculateOffset(page, size)
         val whereClause = if (status != null) "WHERE status = :status" else ""
         val sql = """
             SELECT id, title, description, status, created_at, updated_at
@@ -48,7 +53,7 @@ class TaskRepository(
             """.trimIndent()
         val statement = jdbcClient.sql(sql)
             .param("limit", size)
-            .param("offset", page * size)
+            .param("offset", offset.toInt())
         return (if (status != null) statement.param("status", status.name) else statement)
             .query(this::mapRow)
             .list()
@@ -90,6 +95,19 @@ class TaskRepository(
             .param("id", id)
             .update()
         return rowsAffected > 0
+    }
+
+    private fun calculateOffset(page: Int, size: Int): Long {
+        if (page < 0 || size < 1) {
+            throw IllegalArgumentException("Invalid pagination parameters")
+        }
+
+        val offset = page.toLong() * size.toLong()
+        if (offset > MAX_OFFSET) {
+            throw IllegalArgumentException("Pagination parameters are out of allowed range")
+        }
+
+        return offset
     }
 
     private fun mapRow(rs: ResultSet, rowNum: Int): Task {
