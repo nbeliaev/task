@@ -230,6 +230,30 @@ class TaskServiceTest {
             .verifyComplete()
     }
 
+    @Test
+    @DisplayName("deleteTask: успешное удаление — пустой поток")
+    fun `should complete when delete succeeds`() {
+        whenever(taskRepository.deleteById(5L)).thenReturn(true)
+
+        StepVerifier.create(taskService.deleteTask(5L))
+            .expectNext(Unit)
+            .verifyComplete()
+
+        verify(taskRepository).deleteById(5L)
+    }
+
+    @Test
+    @DisplayName("deleteTask: при отсутствии записи — успех (идемпотентность)")
+    fun `should complete when delete is no-op for missing id`() {
+        whenever(taskRepository.deleteById(88L)).thenReturn(false)
+
+        StepVerifier.create(taskService.deleteTask(88L))
+            .expectNext(Unit)
+            .verifyComplete()
+
+        verify(taskRepository).deleteById(88L)
+    }
+
     private fun task(id: Long, status: TaskStatus, createdAt: LocalDateTime) = Task(
         id = id,
         title = "t",

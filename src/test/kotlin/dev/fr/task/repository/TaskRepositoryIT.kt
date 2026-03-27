@@ -153,4 +153,18 @@ class TaskRepositoryIT : IntegrationTestBase() {
         val secondPage = taskRepository.findAll(1, 2, null)
         assertEquals(listOf("t1", "d"), secondPage.map { it.title })
     }
+
+    @Test
+    @DisplayName("deleteById: удаляет строку и возвращает true")
+    fun `should delete existing task`() {
+        assertNotNull(taskRepository.findById(1L))
+        assertEquals(true, taskRepository.deleteById(1L))
+        assertEquals(null, taskRepository.findById(1L))
+    }
+
+    @Test
+    @DisplayName("deleteById: несуществующий id — false")
+    fun `should return false when delete id missing`() {
+        assertEquals(false, taskRepository.deleteById(2_147_483_647L))
+    }
 }

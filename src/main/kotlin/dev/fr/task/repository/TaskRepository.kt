@@ -85,6 +85,13 @@ class TaskRepository(
             .orElse(null)
     }
 
+    fun deleteById(id: Long): Boolean {
+        val rowsAffected = jdbcClient.sql("DELETE FROM task WHERE id = :id")
+            .param("id", id)
+            .update()
+        return rowsAffected > 0
+    }
+
     private fun mapRow(rs: ResultSet, rowNum: Int): Task {
         return Task(
             id = rs.getLong("id"),

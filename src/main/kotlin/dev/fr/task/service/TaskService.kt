@@ -70,6 +70,14 @@ class TaskService(
             .subscribeOn(Schedulers.boundedElastic())
     }
 
+    fun deleteTask(id: Long): Mono<Unit> {
+        return Mono.fromCallable {
+            taskRepository.deleteById(id)
+        }
+            .subscribeOn(Schedulers.boundedElastic())
+            .thenReturn(Unit)
+    }
+
     private fun Task.toResponse(): TaskResponse {
         return TaskResponse(
             id = id ?: throw IllegalStateException("Saved task id must not be null"),

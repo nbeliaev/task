@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
 import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -54,5 +55,11 @@ class TaskController(
     @ResponseStatus(HttpStatus.CREATED)
     fun createTask(@Valid @RequestBody request: CreateTaskRequest): Mono<TaskResponse> {
         return taskService.createTask(request)
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteTask(@PathVariable id: Long): Mono<Unit> {
+        return taskService.deleteTask(id)
     }
 }

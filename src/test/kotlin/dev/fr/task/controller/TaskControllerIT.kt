@@ -15,6 +15,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -154,5 +155,16 @@ class TaskControllerIT : IntegrationTestBase() {
             .andExpect(jsonPath("$.status").value("DONE"))
             .andExpect(jsonPath("$.updatedAt").exists())
             .andExpect(jsonPath("$.updatedAt").value(notNullValue()))
+    }
+
+    @Test
+    @DisplayName("DELETE /api/tasks/{id}: 204 No Content")
+    fun `should delete task and return 204`() {
+        val mvcResult = mockMvc.perform(delete("/api/tasks/1"))
+            .andExpect(request().asyncStarted())
+            .andReturn()
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+            .andExpect(status().isNoContent)
     }
 }
