@@ -39,7 +39,7 @@ class TaskServiceTest {
     private lateinit var reactiveExecutor: ReactiveExecutor
 
     @InjectMocks
-    private lateinit var taskService: TaskService
+    private lateinit var sut: TaskService
 
     @BeforeEach
     fun setUp() {
@@ -69,7 +69,7 @@ class TaskServiceTest {
             )
         )
 
-        StepVerifier.create(taskService.createTask(request))
+        StepVerifier.create(sut.createTask(request))
             .assertNext { result ->
                 Assertions.assertEquals(1L, result.id)
                 Assertions.assertEquals("Prepare report", result.title)
@@ -95,7 +95,7 @@ class TaskServiceTest {
         )
         whenever(taskRepository.save(any())).thenReturn(saved)
 
-        StepVerifier.create(taskService.createTask(request))
+        StepVerifier.create(sut.createTask(request))
             .expectNextCount(1)
             .verifyComplete()
 
@@ -115,7 +115,7 @@ class TaskServiceTest {
         whenever(taskRepository.countAll(isNull())).thenReturn(11L)
         whenever(taskRepository.findAll(eq(0), eq(10), isNull())).thenReturn(listOf(t1, t2))
 
-        StepVerifier.create(taskService.listTasks(0, 10, null))
+        StepVerifier.create(sut.listTasks(0, 10, null))
             .assertNext { page ->
                 Assertions.assertEquals(0, page.page)
                 Assertions.assertEquals(10, page.size)
@@ -137,7 +137,7 @@ class TaskServiceTest {
         whenever(taskRepository.findAll(eq(1), eq(5), eq(TaskStatus.NEW)))
             .thenReturn(listOf(task(3L, TaskStatus.NEW, LocalDateTime.of(2026, 1, 1, 0, 0, 0))))
 
-        StepVerifier.create(taskService.listTasks(1, 5, TaskStatus.NEW))
+        StepVerifier.create(sut.listTasks(1, 5, TaskStatus.NEW))
             .assertNext { page ->
                 Assertions.assertEquals(1, page.page)
                 Assertions.assertEquals(5, page.size)
@@ -165,7 +165,7 @@ class TaskServiceTest {
         )
         whenever(taskRepository.findById(5L)).thenReturn(entity)
 
-        StepVerifier.create(taskService.getTaskById(5L))
+        StepVerifier.create(sut.getTaskById(5L))
             .assertNext { r ->
                 Assertions.assertEquals(5L, r.id)
                 Assertions.assertEquals("Report", r.title)
@@ -184,7 +184,7 @@ class TaskServiceTest {
     fun `should error when task not found`() {
         whenever(taskRepository.findById(99L)).thenReturn(null)
 
-        StepVerifier.create(taskService.getTaskById(99L))
+        StepVerifier.create(sut.getTaskById(99L))
             .expectError(TaskNotFoundException::class.java)
             .verify()
 
@@ -208,7 +208,7 @@ class TaskServiceTest {
             .thenReturn(updatedEntity)
 
         StepVerifier.create(
-            taskService.updateTaskStatus(7L, UpdateTaskStatusRequest(TaskStatus.DONE))
+            sut.updateTaskStatus(7L, UpdateTaskStatusRequest(TaskStatus.DONE))
         )
             .assertNext { r ->
                 Assertions.assertEquals(7L, r.id)
@@ -228,7 +228,7 @@ class TaskServiceTest {
             .thenReturn(null)
 
         StepVerifier.create(
-            taskService.updateTaskStatus(42L, UpdateTaskStatusRequest(TaskStatus.CANCELLED))
+            sut.updateTaskStatus(42L, UpdateTaskStatusRequest(TaskStatus.CANCELLED))
         )
             .expectError(TaskNotFoundException::class.java)
             .verify()
@@ -242,7 +242,7 @@ class TaskServiceTest {
         whenever(taskRepository.countAll(isNull())).thenReturn(0L)
         whenever(taskRepository.findAll(eq(0), eq(10), isNull())).thenReturn(emptyList())
 
-        StepVerifier.create(taskService.listTasks(0, 10, null))
+        StepVerifier.create(sut.listTasks(0, 10, null))
             .assertNext { page ->
                 Assertions.assertTrue(page.content.isEmpty())
                 Assertions.assertEquals(0L, page.totalElements)
@@ -256,7 +256,7 @@ class TaskServiceTest {
     fun `should complete when delete succeeds`() {
         whenever(taskRepository.deleteById(5L)).thenReturn(true)
 
-        StepVerifier.create(taskService.deleteTask(5L))
+        StepVerifier.create(sut.deleteTask(5L))
             .expectNext(Unit)
             .verifyComplete()
 
@@ -268,7 +268,7 @@ class TaskServiceTest {
     fun `should complete when delete is no-op for missing id`() {
         whenever(taskRepository.deleteById(88L)).thenReturn(false)
 
-        StepVerifier.create(taskService.deleteTask(88L))
+        StepVerifier.create(sut.deleteTask(88L))
             .expectNext(Unit)
             .verifyComplete()
 

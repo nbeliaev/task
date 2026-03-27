@@ -15,11 +15,11 @@ import java.time.LocalDateTime
 
 @Sql(scripts = ["/fixture/task.sql"])
 @Sql(scripts = ["/fixture/clean.sql"], executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-@DisplayName("Интеграционные тесты TaskRepository (БД PostgreSQL)")
+@DisplayName("Интеграционные тесты хранилища задач")
 class TaskRepositoryIT : IntegrationTestBase() {
 
     @Autowired
-    private lateinit var taskRepository: TaskRepository
+    private lateinit var sut: TaskRepository
 
     @Autowired
     private lateinit var jdbcClient: JdbcClient
@@ -37,7 +37,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
             updatedAt = now
         )
 
-        val saved = taskRepository.save(input)
+        val saved = sut.save(input)
 
         assertNotNull(saved.id)
         assertEquals("Prepare report", saved.title)
@@ -48,7 +48,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("save: null description сохраняется в колонке как SQL NULL")
+    @DisplayName("Задачу можно сохранить без описания")
     fun `should save null description as null`() {
         val now = LocalDateTime.of(2026, 3, 26, 12, 0, 0)
         val input = Task(
@@ -60,7 +60,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
             updatedAt = now
         )
 
-        val saved = taskRepository.save(input)
+        val saved = sut.save(input)
 
         val nullDescriptionCount = jdbcClient.sql("SELECT COUNT(*) FROM task WHERE id = :id AND description IS NULL")
             .param("id", saved.id)
@@ -71,9 +71,9 @@ class TaskRepositoryIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("findAll: сортировка по created_at DESC")
+    @DisplayName("Задачи в списке идут от новых к более ранним")
     fun `should order by created_at descending`() {
-        val page = taskRepository.findAll(0, 20, null)
+        val page = sut.findAll(0, 20, null)
 
         assertEquals(
             listOf("B", "t2", "t1", "d", "newer", "A", "t0", "n", "older"),
@@ -84,9 +84,9 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @Test
     @DisplayName("findAll + countAll: фильтр по статусу")
     fun `should filter by status`() {
-        assertEquals(7L, taskRepository.countAll(TaskStatus.NEW))
-        assertEquals(9L, taskRepository.countAll(null))
-        val newOnly = taskRepository.findAll(0, 20, TaskStatus.NEW)
+        assertEquals(7L, sut.countAll(TaskStatus.NEW))
+        assertEquals(9L, sut.countAll(null))
+        val newOnly = sut.findAll(0, 20, TaskStatus.NEW)
         assertEquals(
             listOf("B", "t2", "t1", "A", "t0", "n", "older"),
             newOnly.map { it.title }
@@ -97,7 +97,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @DisplayName("findById: возвращает задачу по id")
     fun `should find task by id`() {
         val now = LocalDateTime.of(2026, 3, 26, 12, 0, 0)
-        val saved = taskRepository.save(
+        val saved = sut.save(
             Task(
                 id = null,
                 title = "Single",
@@ -108,7 +108,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
             )
         )
 
-        val found = taskRepository.findById(saved.id!!)
+        val found = sut.findById(saved.id!!)
 
         assertEquals(saved, found)
     }
@@ -116,16 +116,16 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @Test
     @DisplayName("findById: несуществующий id — null")
     fun `should return null when id missing`() {
-        assertEquals(null, taskRepository.findById(2_147_483_647L))
+        assertEquals(null, sut.findById(2_147_483_647L))
     }
 
     @Test
     @DisplayName("updateStatus: меняет status и updated_at, title/description не трогает")
     fun `should update only status and updated_at`() {
-        val before = taskRepository.findById(1L)!!
+        val before = sut.findById(1L)!!
         val newUpdatedAt = LocalDateTime.of(2026, 4, 1, 10, 0, 0)
 
-        val after = taskRepository.updateStatus(1L, TaskStatus.CANCELLED, newUpdatedAt)
+        val after = sut.updateStatus(1L, TaskStatus.CANCELLED, newUpdatedAt)
 
         assertEquals(before.id, after!!.id)
         assertEquals(before.title, after.title)
@@ -138,7 +138,7 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @Test
     @DisplayName("updateStatus: несуществующий id — null")
     fun `should return null on update when id missing`() {
-        val result = taskRepository.updateStatus(
+        val result = sut.updateStatus(
             2_147_483_647L,
             TaskStatus.DONE,
             LocalDateTime.now()
@@ -147,37 +147,37 @@ class TaskRepositoryIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("findAll: LIMIT и OFFSET")
+    @DisplayName("Список задач поддерживает постраничный просмотр")
     fun `should paginate with limit and offset`() {
-        val firstPage = taskRepository.findAll(0, 2, null)
+        val firstPage = sut.findAll(0, 2, null)
         assertEquals(listOf("B", "t2"), firstPage.map { it.title })
-        val secondPage = taskRepository.findAll(1, 2, null)
+        val secondPage = sut.findAll(1, 2, null)
         assertEquals(listOf("t1", "d"), secondPage.map { it.title })
     }
 
     @Test
-    @DisplayName("findAll: слишком большой page приводит к IllegalArgumentException")
+    @DisplayName("Слишком большой номер страницы отклоняется")
     fun `should throw when pagination offset overflows int range`() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            taskRepository.findAll(42_949_673, 50, null)
+            sut.findAll(42_949_673, 50, null)
         }
         assertEquals("Pagination parameters are out of allowed range", exception.message)
     }
 
     @Test
-    @DisplayName("findAll: отрицательный page приводит к IllegalArgumentException")
+    @DisplayName("Отрицательный номер страницы отклоняется")
     fun `should throw when page is negative`() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            taskRepository.findAll(-1, 10, null)
+            sut.findAll(-1, 10, null)
         }
         assertEquals("Invalid pagination parameters", exception.message)
     }
 
     @Test
-    @DisplayName("findAll: size меньше 1 приводит к IllegalArgumentException")
+    @DisplayName("Размер страницы меньше единицы отклоняется")
     fun `should throw when size is less than one`() {
         val exception = assertThrows(IllegalArgumentException::class.java) {
-            taskRepository.findAll(0, 0, null)
+            sut.findAll(0, 0, null)
         }
         assertEquals("Invalid pagination parameters", exception.message)
     }
@@ -185,14 +185,14 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @Test
     @DisplayName("deleteById: удаляет строку и возвращает true")
     fun `should delete existing task`() {
-        assertNotNull(taskRepository.findById(1L))
-        assertEquals(true, taskRepository.deleteById(1L))
-        assertEquals(null, taskRepository.findById(1L))
+        assertNotNull(sut.findById(1L))
+        assertEquals(true, sut.deleteById(1L))
+        assertEquals(null, sut.findById(1L))
     }
 
     @Test
     @DisplayName("deleteById: несуществующий id — false")
     fun `should return false when delete id missing`() {
-        assertEquals(false, taskRepository.deleteById(2_147_483_647L))
+        assertEquals(false, sut.deleteById(2_147_483_647L))
     }
 }

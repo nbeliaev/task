@@ -53,7 +53,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("GET /api/tasks без query: дефолты page=0, size=10")
+    @DisplayName("Список задач по умолчанию открывается с первой страницы")
     fun `should list tasks with default pagination`() {
         val mvcResult = mockMvc.perform(get("/api/tasks"))
             .andExpect(request().asyncStarted())
@@ -71,7 +71,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("GET /api/tasks: порядок по createdAt DESC и фильтр status")
+    @DisplayName("Список задач можно отфильтровать по статусу")
     fun `should return sorted page with optional status filter`() {
         val mvcResult = mockMvc.perform(
             get("/api/tasks")
@@ -91,7 +91,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("GET /api/tasks/{id}: 200 и тело задачи")
+    @DisplayName("Пользователь может открыть задачу по идентификатору")
     fun `should return task by id`() {
         val request = CreateTaskRequest(title = "Read-only task", description = null)
         val createResult = mockMvc.perform(
@@ -118,7 +118,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("GET /api/tasks/{id}: 404 если задачи нет")
+    @DisplayName("Для отсутствующей задачи возвращается ошибка «Не найдено»")
     fun `should return 404 when task not found`() {
         val mvcResult = mockMvc.perform(get("/api/tasks/2147483647"))
             .andExpect(request().asyncStarted())
@@ -131,7 +131,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("PATCH /api/tasks/{id}/status")
+    @DisplayName("Пользователь может изменить статус задачи")
     fun `should patch task status`() {
         val body = objectMapper.writeValueAsString(UpdateTaskStatusRequest(TaskStatus.DONE))
         val mvcResult = mockMvc.perform(
@@ -152,7 +152,7 @@ class TaskControllerIT : IntegrationTestBase() {
     }
 
     @Test
-    @DisplayName("DELETE /api/tasks/{id}: 204 No Content")
+    @DisplayName("Пользователь может удалить задачу")
     fun `should delete task and return 204`() {
         val mvcResult = mockMvc.perform(delete("/api/tasks/1"))
             .andExpect(request().asyncStarted())
