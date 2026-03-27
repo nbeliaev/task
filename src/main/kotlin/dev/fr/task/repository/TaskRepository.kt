@@ -28,7 +28,7 @@ class TaskRepository(
             .param("status", task.status.name)
             .param("createdAt", task.createdAt)
             .param("updatedAt", task.updatedAt)
-            .query(this::mapRow)
+            .query { rs, _ -> mapRow(rs) }
             .single()
     }
 
@@ -55,7 +55,7 @@ class TaskRepository(
             .param("limit", size)
             .param("offset", offset.toInt())
         return (if (status != null) statement.param("status", status.name) else statement)
-            .query(this::mapRow)
+            .query { rs, _ -> mapRow(rs) }
             .list()
     }
 
@@ -68,7 +68,7 @@ class TaskRepository(
             """.trimIndent()
         )
             .param("id", id)
-            .query(this::mapRow)
+            .query { rs, _ -> mapRow(rs) }
             .optional()
             .orElse(null)
     }
@@ -85,7 +85,7 @@ class TaskRepository(
             .param("id", id)
             .param("status", status.name)
             .param("updatedAt", updatedAt)
-            .query(this::mapRow)
+            .query { rs, _ -> mapRow(rs) }
             .optional()
             .orElse(null)
     }
@@ -98,19 +98,15 @@ class TaskRepository(
     }
 
     private fun calculateOffset(page: Int, size: Int): Long {
-        if (page < 0 || size < 1) {
-            throw IllegalArgumentException("Invalid pagination parameters")
-        }
+        require(!(page < 0 || size < 1)) { "Invalid pagination parameters" }
 
         val offset = page.toLong() * size.toLong()
-        if (offset > MAX_OFFSET) {
-            throw IllegalArgumentException("Pagination parameters are out of allowed range")
-        }
+        require(offset <= MAX_OFFSET) { "Pagination parameters are out of allowed range" }
 
         return offset
     }
 
-    private fun mapRow(rs: ResultSet, rowNum: Int): Task {
+    private fun mapRow(rs: ResultSet): Task {
         return Task(
             id = rs.getLong("id"),
             title = rs.getString("title"),

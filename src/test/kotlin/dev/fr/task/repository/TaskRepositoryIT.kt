@@ -158,9 +158,28 @@ class TaskRepositoryIT : IntegrationTestBase() {
     @Test
     @DisplayName("findAll: слишком большой page приводит к IllegalArgumentException")
     fun `should throw when pagination offset overflows int range`() {
-        assertThrows(IllegalArgumentException::class.java) {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
             taskRepository.findAll(42_949_673, 50, null)
         }
+        assertEquals("Pagination parameters are out of allowed range", exception.message)
+    }
+
+    @Test
+    @DisplayName("findAll: отрицательный page приводит к IllegalArgumentException")
+    fun `should throw when page is negative`() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            taskRepository.findAll(-1, 10, null)
+        }
+        assertEquals("Invalid pagination parameters", exception.message)
+    }
+
+    @Test
+    @DisplayName("findAll: size меньше 1 приводит к IllegalArgumentException")
+    fun `should throw when size is less than one`() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            taskRepository.findAll(0, 0, null)
+        }
+        assertEquals("Invalid pagination parameters", exception.message)
     }
 
     @Test
