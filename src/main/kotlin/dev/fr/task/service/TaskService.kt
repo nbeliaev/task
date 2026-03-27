@@ -3,6 +3,7 @@ package dev.fr.task.service
 import dev.fr.task.dto.CreateTaskRequest
 import dev.fr.task.dto.PageResponse
 import dev.fr.task.dto.TaskResponse
+import dev.fr.task.dto.UpdateTaskStatusRequest
 import dev.fr.task.exception.TaskNotFoundException
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
@@ -36,6 +37,16 @@ class TaskService(
     fun getTaskById(id: Long): Mono<TaskResponse> {
         return Mono.fromCallable {
             val task = taskRepository.findById(id) ?: throw TaskNotFoundException(id)
+            task.toResponse()
+        }
+            .subscribeOn(Schedulers.boundedElastic())
+    }
+
+    fun updateTaskStatus(id: Long, request: UpdateTaskStatusRequest): Mono<TaskResponse> {
+        return Mono.fromCallable {
+            val now = LocalDateTime.now()
+            val task = taskRepository.updateStatus(id, request.status, now)
+                ?: throw TaskNotFoundException(id)
             task.toResponse()
         }
             .subscribeOn(Schedulers.boundedElastic())

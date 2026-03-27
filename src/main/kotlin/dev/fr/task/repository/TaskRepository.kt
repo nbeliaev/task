@@ -5,6 +5,7 @@ import dev.fr.task.model.TaskStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
+import java.time.LocalDateTime
 
 @Repository
 class TaskRepository(
@@ -62,6 +63,23 @@ class TaskRepository(
             """.trimIndent()
         )
             .param("id", id)
+            .query(this::mapRow)
+            .optional()
+            .orElse(null)
+    }
+
+    fun updateStatus(id: Long, status: TaskStatus, updatedAt: LocalDateTime): Task? {
+        return jdbcClient.sql(
+            """
+            UPDATE task
+            SET status = :status, updated_at = :updatedAt
+            WHERE id = :id
+            RETURNING id, title, description, status, created_at, updated_at
+            """.trimIndent()
+        )
+            .param("id", id)
+            .param("status", status.name)
+            .param("updatedAt", updatedAt)
             .query(this::mapRow)
             .optional()
             .orElse(null)

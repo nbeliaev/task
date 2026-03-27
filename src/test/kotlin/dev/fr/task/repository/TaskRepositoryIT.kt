@@ -119,6 +119,33 @@ class TaskRepositoryIT : IntegrationTestBase() {
     }
 
     @Test
+    @DisplayName("updateStatus: меняет status и updated_at, title/description не трогает")
+    fun `should update only status and updated_at`() {
+        val before = taskRepository.findById(1L)!!
+        val newUpdatedAt = LocalDateTime.of(2026, 4, 1, 10, 0, 0)
+
+        val after = taskRepository.updateStatus(1L, TaskStatus.CANCELLED, newUpdatedAt)
+
+        assertEquals(before.id, after!!.id)
+        assertEquals(before.title, after.title)
+        assertEquals(before.description, after.description)
+        assertEquals(before.createdAt, after.createdAt)
+        assertEquals(TaskStatus.CANCELLED, after.status)
+        assertEquals(newUpdatedAt, after.updatedAt)
+    }
+
+    @Test
+    @DisplayName("updateStatus: несуществующий id — null")
+    fun `should return null on update when id missing`() {
+        val result = taskRepository.updateStatus(
+            2_147_483_647L,
+            TaskStatus.DONE,
+            LocalDateTime.now()
+        )
+        assertEquals(null, result)
+    }
+
+    @Test
     @DisplayName("findAll: LIMIT и OFFSET")
     fun `should paginate with limit and offset`() {
         val firstPage = taskRepository.findAll(0, 2, null)

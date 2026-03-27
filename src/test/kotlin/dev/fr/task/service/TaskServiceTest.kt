@@ -1,6 +1,7 @@
 package dev.fr.task.service
 
 import dev.fr.task.dto.CreateTaskRequest
+import dev.fr.task.dto.UpdateTaskStatusRequest
 import dev.fr.task.exception.TaskNotFoundException
 import dev.fr.task.model.Task
 import dev.fr.task.model.TaskStatus
@@ -167,6 +168,51 @@ class TaskServiceTest {
             .verify()
 
         verify(taskRepository).findById(99L)
+    }
+
+    @Test
+    @DisplayName("updateTaskStatus: возвращает обновлённую задачу")
+    fun `should update status and return response`() {
+        val created = LocalDateTime.of(2026, 1, 1, 12, 0, 0)
+        val updatedAt = LocalDateTime.of(2026, 3, 27, 15, 30, 0)
+        val updatedEntity = Task(
+            id = 7L,
+            title = "t1",
+            description = null,
+            status = TaskStatus.DONE,
+            createdAt = created,
+            updatedAt = updatedAt
+        )
+        whenever(taskRepository.updateStatus(eq(7L), eq(TaskStatus.DONE), any()))
+            .thenReturn(updatedEntity)
+
+        StepVerifier.create(
+            taskService.updateTaskStatus(7L, UpdateTaskStatusRequest(TaskStatus.DONE))
+        )
+            .assertNext { r ->
+                Assertions.assertEquals(7L, r.id)
+                Assertions.assertEquals("t1", r.title)
+                Assertions.assertEquals(TaskStatus.DONE, r.status)
+                Assertions.assertEquals(updatedAt, r.updatedAt)
+            }
+            .verifyComplete()
+
+        verify(taskRepository).updateStatus(eq(7L), eq(TaskStatus.DONE), any())
+    }
+
+    @Test
+    @DisplayName("updateTaskStatus: при отсутствии задачи — TaskNotFoundException")
+    fun `should error on update when task not found`() {
+        whenever(taskRepository.updateStatus(eq(42L), eq(TaskStatus.CANCELLED), any()))
+            .thenReturn(null)
+
+        StepVerifier.create(
+            taskService.updateTaskStatus(42L, UpdateTaskStatusRequest(TaskStatus.CANCELLED))
+        )
+            .expectError(TaskNotFoundException::class.java)
+            .verify()
+
+        verify(taskRepository).updateStatus(eq(42L), eq(TaskStatus.CANCELLED), any())
     }
 
     @Test

@@ -2,8 +2,11 @@ package dev.fr.task.controller
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import dev.fr.task.dto.CreateTaskRequest
+import dev.fr.task.dto.UpdateTaskStatusRequest
 import dev.fr.task.integration.IntegrationTestBase
+import dev.fr.task.model.TaskStatus
 import org.hamcrest.Matchers.greaterThan
+import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -11,7 +14,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.*
 
 @Sql(scripts = ["/fixture/task.sql"])
@@ -127,5 +133,26 @@ class TaskControllerIT : IntegrationTestBase() {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.status").value(404))
             .andExpect(jsonPath("$.message").value("Task not found: 2147483647"))
+    }
+
+    @Test
+    @DisplayName("PATCH /api/tasks/{id}/status")
+    fun `should patch task status`() {
+        val body = objectMapper.writeValueAsString(UpdateTaskStatusRequest(TaskStatus.DONE))
+        val mvcResult = mockMvc.perform(
+            patch("/api/tasks/1/status")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+        )
+            .andExpect(request().asyncStarted())
+            .andReturn()
+
+        mockMvc.perform(asyncDispatch(mvcResult))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(1))
+            .andExpect(jsonPath("$.title").value("older"))
+            .andExpect(jsonPath("$.status").value("DONE"))
+            .andExpect(jsonPath("$.updatedAt").exists())
+            .andExpect(jsonPath("$.updatedAt").value(notNullValue()))
     }
 }
